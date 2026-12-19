@@ -12,7 +12,8 @@ import java.util.regex.Pattern;
 @ApplicationScoped
 public class WalletGuardrail implements OutputGuardrail {
 
-    Pattern pattern = Pattern.compile("\\*\\*\\*(.*?)\\*\\*\\*");
+    Pattern pattern = Pattern.compile("\\*{2,}\\s*(.*?)\\s*\\*{2,}");
+    Pattern amountPattern = Pattern.compile("\\$\\s*\\d[\\d,]*(\\.\\d+)?");
 
     private Logger log;
 
@@ -24,16 +25,17 @@ public class WalletGuardrail implements OutputGuardrail {
     public OutputGuardrailResult validate(AiMessage responseFromLLM) {
         try {
             Matcher matcher = pattern.matcher(responseFromLLM.text());
-            if (matcher.find()) {
+            while (matcher.find()) {
                 String amount = matcher.group(1);
                 log.infof("Extracted amount: %s", amount);
-                if (amount.startsWith("$")) {
+                if (amountPattern.matcher(amount).find()) {
                     return success();
                 }
             }
         } catch (Exception e) {
             return reprompt("Invalid text format", e, "Make sure you return a valid requested text");
         }
-        return failure("Total amount not found");
+        return reprompt("Total amount not found",
+                "Return the total value in dollars wrapped by ***, for example ***$1234.56***");
     }
 }
